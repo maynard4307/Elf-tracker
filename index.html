@@ -52,7 +52,9 @@ h1 span{color:var(--gold)}
 .f textarea{min-height:88px;resize:vertical}
 .wide{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
-#linkNote{font-size:14px;color:var(--soft)}
+#linkNote,#findNote{font-size:14px;color:var(--soft)}
+.find{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.find button:disabled{opacity:.6;cursor:wait}
 </style>
 <section class="setup" id="setup">
   <div class="wrap">
@@ -65,7 +67,8 @@ h1 span{color:var(--gold)}
       <label class="f">Trip miles <small>optional</small><input id="m" type="number" min="1" max="9999" inputmode="numeric"></label>
       <label class="f">Elf leaves<input id="d" type="datetime-local"></label>
       <label class="f">Elf arrives<input id="a" type="datetime-local"></label>
-      <label class="f wide">Towns along the way <small>optional, one per line or separated by commas. Leave blank for magical North Pole stops.</small><textarea id="s"></textarea></label>
+      <label class="f wide">Towns along the way <small>Filled in for you from the real driving route when you change the start or destination. You can edit them, one per line, or leave blank for magical North Pole stops.</small><textarea id="s"></textarea></label>
+      <div class="wide find"><button class="btn alt" id="findBtn" type="button">Find towns on the route</button><span id="findNote" aria-live="polite"></span></div>
     </form>
     <div class="row">
       <button class="btn" id="copyBtn" type="button">Copy tracker link</button>
@@ -176,7 +179,7 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <h2>Flight log</h2>
     <ol id="logList"></ol>
-    <p class="note">The elf follows a magical route, so the map is a North Pole sketch, not a road map. Stops and activities are just for fun.</p>
+    <p class="note">The map is a North Pole sketch, not a road map, and the activities are just for fun. Towns and miles come from the real driving route on OpenStreetMap: only the start and destination you type are sent to look it up.</p>
   </div>
 </section>
 
@@ -441,6 +444,76 @@ function setKid(v) {
 }
 $("viewBtn").addEventListener("click", () => setKid(!kid));
 $("resetBtn").addEventListener("click", () => { fill(defaults()); IDS.forEach(k => { if (k !== "d" && k !== "a") $(k).value = ""; }); refresh(); });
+
+// real route lookup: OpenStreetMap (Nominatim for places, OSRM for the driving route)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let lastNom = 0, findRun = 0;
+async function nom(path) {
+  const wait = lastNom + 1100 - Date.now(); // Nominatim asks for at most one request a second
+  if (wait > 0) await sleep(wait);
+  lastNom = Date.now();
+  const r = await fetch("https://nominatim.openstreetmap.org/" + path + "&accept-language=en");
+  if (!r.ok) throw new Error("place lookup " + r.status);
+  return r.json();
+}
+async function geocode(q) {
+  const j = await nom("search?format=jsonv2&limit=1&q=" + encodeURIComponent(q));
+  if (!j.length) throw new Error(`Couldn't find "${q}". Try adding the state, like "Dunn, NC".`);
+  return {lat: +j[0].lat, lon: +j[0].lon};
+}
+function hav(a, b) {
+  const R = 3958.8, r = Math.PI / 180;
+  const dLa = (b[1] - a[1]) * r, dLo = (b[0] - a[0]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const short = s => s.split(",")[0].trim().toLowerCase();
+async function findTowns() {
+  const from = $("f").value.trim(), to = $("t").value.trim();
+  if (!from || !to) { $("findNote").textContent = "Fill in where you're starting and going first."; return; }
+  const run = ++findRun, note = t => { if (run === findRun) $("findNote").textContent = t; };
+  $("findBtn").disabled = true;
+  try {
+    note("Finding the route…");
+    const a = await geocode(from), b = await geocode(to);
+    if (run !== findRun) return;
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`);
+    if (!r.ok) throw new Error("route lookup " + r.status);
+    const j = await r.json();
+    if (j.code !== "Ok" || !j.routes?.length) throw new Error("No driving route found between those places.");
+    const line = j.routes[0].geometry.coordinates, miles = j.routes[0].distance / 1609.34;
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hav(line[i - 1], line[i]));
+    const total = cum[cum.length - 1];
+    const want = Math.max(2, Math.min(8, Math.round(miles / 30)));
+    const names = [], seen = new Set([short(from), short(to)]);
+    let k = 0;
+    for (let s = 1; s <= want; s++) {
+      note(`Route found: ${Math.round(miles)} miles. Picking towns ${s} of ${want}…`);
+      const target = total * s / (want + 1);
+      while (k < cum.length - 1 && cum[k] < target) k++;
+      const [lon, lat] = line[k];
+      try {
+        const g = await nom(`reverse?format=jsonv2&zoom=10&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`);
+        if (run !== findRun) return;
+        const ad = g.address || {};
+        const town = ad.city || ad.town || ad.village || ad.hamlet || ad.municipality || g.name;
+        if (town && !seen.has(town.toLowerCase())) { seen.add(town.toLowerCase()); names.push(town); }
+      } catch (e) {}
+    }
+    if (run !== findRun) return;
+    $("s").value = names.join("\n");
+    $("m").value = Math.round(miles);
+    refresh();
+    note(names.length ? `Found ${names.length} towns on a ${Math.round(miles)}-mile drive. Edit them if you like.` : `Route is ${Math.round(miles)} miles, but no towns turned up along it. Type some in or leave it blank.`);
+  } catch (e) {
+    note((e && /Couldn't|No driving/.test(e.message) ? e.message : "Couldn't look up the route right now.") + " You can type towns in yourself.");
+  } finally {
+    if (run === findRun) $("findBtn").disabled = false;
+  }
+}
+$("findBtn").addEventListener("click", findTowns);
+["f", "t"].forEach(id => $(id).addEventListener("change", () => { if ($("f").value.trim() && $("t").value.trim()) findTowns(); }));
 
 // sharing: links with settings work when the page is on its own site
 let framed = false;
