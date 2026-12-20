@@ -183,9 +183,19 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <h2>Flight log</h2>
     <ol id="logList"></ol>
-    <p class="note">The map is a North Pole sketch, not a road map, and the activities are just for fun. Towns and miles come from the real driving route on OpenStreetMap: only the start and destination you type are sent to look it up.</p>
+    <p class="note">The map is a North Pole sketch, not a road map, and the activities are just for fun. Towns and miles come from the real driving route on OpenStreetMap: only the start and destination you type are sent to look it up. An anonymous counter (GoatCounter, no cookies) tallies visits.</p>
   </div>
 </section>
+
+<script>
+// Anonymous visit counter (GoatCounter). Only the page address is counted, never
+// the trip details in a shared link, so the path is set without the ?query part.
+window.goatcounter = {path: function () { return location.pathname; }};
+function gcEvent(name, title) {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: name, title: title, event: true}); } catch (e) {}
+}
+</script>
+<script data-goatcounter="https://elftracker.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 
 <script>
 {
@@ -446,7 +456,7 @@ function setKid(v) {
   kid = v; $("setup").classList.toggle("hide", kid);
   $("viewBtn").textContent = kid ? "Parent setup" : "Kid view";
 }
-$("viewBtn").addEventListener("click", () => setKid(!kid));
+$("viewBtn").addEventListener("click", () => { setKid(!kid); if (kid) gcEvent("kid-view", "Kid view opened"); });
 $("resetBtn").addEventListener("click", () => { fill(defaults()); IDS.forEach(k => { if (k !== "d" && k !== "a") $(k).value = ""; }); refresh(); });
 
 // real route lookup: OpenStreetMap (Nominatim for places, OSRM for the driving route)
@@ -508,6 +518,7 @@ async function findTowns() {
     if (run !== findRun) return;
     $("s").value = names.join("\n");
     $("m").value = Math.round(miles);
+    gcEvent("tracker-made", "Tracker made (route found)");
     // arrival = leave time + real drive time, rounded up to 5 minutes
     const dep = new Date($("d").value), secs = j.routes[0].duration;
     if (!isNaN(dep) && secs) $("a").value = local(new Date(Math.ceil((dep.getTime() + secs * 1000) / 300000) * 300000));
@@ -542,12 +553,13 @@ if (framed) {
   $("linkNote").textContent = "Your tracker is saved on this device. Personal share links work once this page is on your own website, like GitHub Pages.";
 }
 $("copyBtn").addEventListener("click", async () => {
+  gcEvent("link-copied", "Tracker link copied");
   try { await navigator.clipboard.writeText(link()); $("linkNote").textContent = "Link copied! Paste it in a text or Messenger."; }
   catch (e) { $("linkNote").textContent = link(); }
 });
 
 refresh();
-if (fromLink) setKid(true);
+if (fromLink) { setKid(true); setTimeout(() => gcEvent("shared-link-visit", "Opened from a shared tracker link"), 1500); }
 const mapRO = new ResizeObserver(() => {
   const w = $("map").getBoundingClientRect().width;
   if (w && (w < 640) !== narrow) { narrow = w < 640; refresh(); }
