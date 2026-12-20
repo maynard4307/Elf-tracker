@@ -26,6 +26,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <style>
 header{background:var(--deep);padding:18px 0 10px}
 header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.hbtns{display:flex;flex-wrap:wrap;gap:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--gold);color:#2a1a00;font-weight:900;padding:12px 18px;border-radius:22px;max-width:calc(100% - 32px);z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 h1{font-size:clamp(34px,6vw,52px)}
 h1 span{color:var(--gold)}
 .sub{color:var(--soft);margin:2px 0 0}
@@ -36,9 +38,10 @@ h1 span{color:var(--gold)}
       <h1><span id="hName">Elfie</span>'s big flight</h1>
       <p class="sub" id="hSub">Fort Mill, SC → Coats, NC</p>
     </div>
-    <button class="btn alt" id="viewBtn">Kid view</button>
+    <div class="hbtns"><button class="btn" id="shareBtn" type="button">Share with family</button><button class="btn alt" id="viewBtn">Kid view</button></div>
   </div>
 </header>
+<div id="toast" class="hide" role="status"></div>
 
 <style>
 .setup{background:var(--card);border-bottom:4px solid var(--red)}
@@ -230,7 +233,7 @@ function readForm() { IDS.forEach(k => cfg[k] = $(k).value); }
 function fill(o) { IDS.forEach(k => $(k).value = o[k] ?? ""); readForm(); }
 
 // load: link params, then saved, then defaults
-let fromLink = false;
+let fromLink = false, edited = false;
 (function load() {
   let o = null;
   try {
@@ -417,7 +420,7 @@ function tick() {
 }
 function refresh() {
   readForm(); build(); drawStatic();
-  try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {}
+  if (!fromLink || edited) { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
   if (mode === "live") tick(); else render(+$("scrub").value / 1000 * trip.total);
 }
 
@@ -434,7 +437,7 @@ for (let i = 0; i < 22; i++) {
 $("trees").innerHTML = trees;
 
 // events
-$("form").addEventListener("input", refresh);
+$("form").addEventListener("input", () => { edited = true; refresh(); });
 $("form").addEventListener("submit", e => e.preventDefault());
 $("playBtn").addEventListener("click", () => {
   mode = "play"; $("mode").textContent = "Replay"; cancelAnimationFrame(raf);
@@ -536,7 +539,7 @@ $("nowBtn").addEventListener("click", () => {
   const len = !isNaN(d0) && !isNaN(a0) && a0 > d0 ? a0 - d0 : 3 * 3600000;
   const nd = new Date(); nd.setSeconds(0, 0);
   $("d").value = local(nd); $("a").value = local(new Date(nd.getTime() + len));
-  mode = "live"; refresh();
+  edited = true; mode = "live"; refresh();
 });
 ["f", "t"].forEach(id => $(id).addEventListener("change", () => { if ($("f").value.trim() && $("t").value.trim()) findTowns(); }));
 
@@ -552,11 +555,25 @@ if (framed) {
   $("copyBtn").classList.add("hide");
   $("linkNote").textContent = "Your tracker is saved on this device. Personal share links work once this page is on your own website, like GitHub Pages.";
 }
-$("copyBtn").addEventListener("click", async () => {
-  gcEvent("link-copied", "Tracker link copied");
-  try { await navigator.clipboard.writeText(link()); $("linkNote").textContent = "Link copied! Paste it in a text or Messenger."; }
-  catch (e) { $("linkNote").textContent = link(); }
-});
+let toastT = 0;
+function toast(t) {
+  $("toast").textContent = t; $("toast").classList.remove("hide");
+  clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.add("hide"), 4000);
+}
+async function share() {
+  const url = link(), name = cfg.e.trim() || "Our elf";
+  gcEvent("link-copied", "Tracker link shared or copied");
+  // phones: open the share menu (Messenger, Messages, etc.); otherwise copy the link
+  if (navigator.share) {
+    try { await navigator.share({title: `${name}'s elf tracker`, text: `Track ${name}'s flight to ${trip.names[trip.n - 1]}!`, url}); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast("Link copied! Paste it in a text or Messenger."); $("linkNote").textContent = "Link copied!"; }
+  catch (e) { $("linkNote").textContent = url; toast("Couldn't copy. The link is shown under the setup buttons."); }
+}
+$("copyBtn").addEventListener("click", share);
+$("shareBtn").addEventListener("click", share);
+if (framed) $("shareBtn").classList.add("hide");
 
 refresh();
 if (fromLink) { setKid(true); setTimeout(() => gcEvent("shared-link-visit", "Opened from a shared tracker link"), 1500); }
