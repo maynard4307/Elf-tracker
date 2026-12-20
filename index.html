@@ -78,7 +78,7 @@ h1 span{color:var(--gold)}
 <style>
 .mapband{background:linear-gradient(#081430,#0d1d3b);padding:6px 0 0}
 .map{width:100%;height:auto;display:block}
-.town text{font:700 15px Nunito,sans-serif;fill:#dfe7fb}
+.town text{font:700 var(--fs,15px) Nunito,sans-serif;fill:#dfe7fb;paint-order:stroke;stroke:#0d1d3b;stroke-width:4px}
 .town circle{fill:#0d1d3b;stroke:#dfe7fb;stroke-width:2.5}
 .town.done circle{fill:var(--gold);stroke:var(--gold)}
 @keyframes bob{50%{transform:translateY(-5px)}}
@@ -92,9 +92,9 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <svg class="map" id="map" viewBox="0 0 1000 420" role="img" aria-label="Map of the elf's route">
       <g id="sky"></g>
-      <path d="M0 330 L90 270 L160 310 L250 240 L340 300 L430 255 L520 315 L610 250 L700 300 L800 245 L880 295 L1000 260 L1000 420 L0 420 Z" fill="#13284f"/>
+      <g id="ground"><path d="M0 330 L90 270 L160 310 L250 240 L340 300 L430 255 L520 315 L610 250 L700 300 L800 245 L880 295 L1000 260 L1000 420 L0 420 Z" fill="#13284f"/>
       <path d="M0 370 Q250 340 500 368 T1000 360 L1000 420 L0 420 Z" fill="#e9f0ff" opacity=".9"/>
-      <g id="trees"></g>
+      <g id="trees"></g></g>
       <polyline id="routeAll" fill="none" stroke="#3b5a92" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"/>
       <polyline id="routeDone" fill="none" stroke="#ffd36b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       <g id="towns"></g>
@@ -220,12 +220,22 @@ let fromLink = false;
     const q = new URLSearchParams(location.search);
     if (q.get("f") && q.get("t")) { o = {}; IDS.forEach(k => o[k] = q.get(k) || ""); fromLink = true; }
   } catch (e) {}
-  if (!o) { try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} }
+  if (!o) {
+    try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    // a saved trip that ended hours ago moves to tonight, same times and length
+    if (o) {
+      const d0 = new Date(o.d), a0 = new Date(o.a);
+      if (!isNaN(d0) && !isNaN(a0) && a0 > d0 && Date.now() - a0 > 6 * 3600000) {
+        const nd = new Date(); nd.setHours(d0.getHours(), d0.getMinutes(), 0, 0);
+        o.d = local(nd); o.a = local(new Date(nd.getTime() + (a0 - d0)));
+      }
+    }
+  }
   fill(Object.assign(defaults(), o || {}));
 })();
 
 // build trip model
-let trip;
+let trip, narrow = $("map").getBoundingClientRect().width < 640;
 function build() {
   const start = cfg.f.trim() || "Home", end = cfg.t.trim() || "Grandma's";
   let mids = cfg.s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean).slice(0, 10);
@@ -237,8 +247,9 @@ function build() {
   if (isNaN(arr) || arr <= dep) arr = new Date(dep.getTime() + 3 * 3600000);
   const miles = Math.max(0, parseFloat(cfg.m) || 0);
 
-  // control points across the map
-  const cp = names.map((_, i) => [60 + 880 * i / (n - 1), 215 + Math.sin(i * 1.7 + .6) * 85 * (i && i < n - 1 ? 1 : .5)]);
+  // control points across the map (taller map on phones so labels stay readable)
+  const H = narrow ? 640 : 420, mid = narrow ? 300 : 215, amp = narrow ? 150 : 85;
+  const cp = names.map((_, i) => [70 + 860 * i / (n - 1), mid + Math.sin(i * 1.7 + .6) * amp * (i && i < n - 1 ? 1 : .5)]);
   // catmull-rom sample
   const pts = [], idx = [0];
   for (let i = 0; i < n - 1; i++) {
@@ -253,7 +264,8 @@ function build() {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const L = cum[cum.length - 1];
-  const stopFrac = idx.map(i => cum[i] / L);
+  const stopLen = idx.map(i => cum[i] / L); // where each stop sits on the drawn path
+  const stopFrac = names.map((_, i) => i / (n - 1)); // trip progress: each leg is an equal share of the miles
 
   // timeline: flying segments + pauses at middle stops
   const total = arr - dep, segs = n - 1, pauseShare = mids.length ? .25 : 0;
@@ -262,28 +274,36 @@ function build() {
   let t = 0;
   keys.push([0, 0, `Lift-off from ${start}!`, `${cfg.e || "The elf"} zoomed off with a wave and a sprinkle of sparkle.`, 0]);
   const rech = Math.floor((n - 1) / 2);
+  const pool = acts.filter((_, j) => j !== 5); // every stop gets a different activity
   for (let i = 1; i < n; i++) {
     t += fly;
     if (i === n - 1) {
       keys.push([total, 1, `Landed in ${end}!`, "Sneaking in quietly to find a brand-new hiding spot.", i]);
     } else {
-      const a = i === rech ? acts[5] : acts[(i * 3 + names[i].length) % acts.length === 5 ? 0 : (i * 3 + names[i].length) % acts.length];
+      const a = i === rech ? acts[5] : pool[(i - 1 - (i > rech ? 1 : 0)) % pool.length];
       keys.push([t, stopFrac[i], `${a[0]} in ${names[i]}`, a[1].replace("{t}", names[i]), i]);
       t += pause;
       keys.push([t, stopFrac[i], `Leaving ${names[i]}`, `Flying on toward ${i + 1 === n - 1 ? end : names[i + 1]}.`, i, 1]);
     }
   }
-  trip = {names, mids, cp, pts, cum, L, stopFrac, dep, arr, total, miles, keys, rech, n};
+  trip = {names, mids, cp, pts, cum, L, stopFrac, stopLen, dep, arr, total, miles, keys, rech, n, H};
 }
 
 function drawStatic() {
-  const {pts, cp, names, keys, dep} = trip;
+  const {pts, cp, names, keys, dep, H} = trip;
+  $("map").setAttribute("viewBox", `0 0 1000 ${H}`);
+  $("ground").setAttribute("transform", `translate(0 ${H - 420})`);
+  $("map").style.setProperty("--fs", narrow ? "30px" : "15px");
+  $("map").style.setProperty("--es", narrow ? 1.7 : 1);
   $("routeAll").setAttribute("points", pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" "));
   $("towns").innerHTML = cp.map((p, i) => {
-    const up = p[1] > 215 ? 1 : -1, end = i === 0 || i === cp.length - 1;
+    const mid = narrow ? 300 : 215, below = p[1] > mid, end = i === 0 || i === cp.length - 1;
     const anchor = i === 0 ? "start" : i === cp.length - 1 ? "end" : "middle";
-    const lx = i === 0 ? p[0] - 20 : i === cp.length - 1 ? p[0] + 20 : p[0];
-    return `<g class="town" id="tw${i}"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${end ? 8 : 6}"/><text text-anchor="${anchor}" x="${lx.toFixed(1)}" y="${(p[1] + (up > 0 ? 30 : -16)).toFixed(1)}">${esc(names[i].length > 18 ? names[i].slice(0, 17) + "…" : names[i])}</text></g>`;
+    const lx = i === 0 ? p[0] - 30 : i === cp.length - 1 ? p[0] + 30 : p[0];
+    const max = narrow ? 11 : 18;
+    const ly = p[1] + (below ? (narrow ? 50 : 30) : (narrow ? -26 : -16)) + (end && narrow ? 20 : 0);
+    const r = (end ? 8 : 6) * (narrow ? 1.6 : 1);
+    return `<g class="town" id="tw${i}"><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/><text text-anchor="${anchor}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc((t => t.length > max ? t.slice(0, max - 1) + "…" : t)(narrow ? names[i].split(",")[0] : names[i]))}</text></g>`;
   }).join("");
   const multi = trip.arr.toDateString() !== dep.toDateString();
   $("logList").innerHTML = keys.filter(k => !k[5]).map((k, i) =>
@@ -308,7 +328,11 @@ function at(ms) {
   return {k, frac};
 }
 function pointAt(frac) {
-  const {cum, pts, L} = trip, d = frac * L;
+  const {cum, pts, L, stopFrac, stopLen} = trip;
+  let s = 1;
+  while (s < stopFrac.length - 1 && stopFrac[s] < frac) s++;
+  const g = (frac - stopFrac[s - 1]) / (stopFrac[s] - stopFrac[s - 1] || 1);
+  const d = (stopLen[s - 1] + (stopLen[s] - stopLen[s - 1]) * Math.max(0, Math.min(1, g))) * L;
   let i = 1;
   while (i < cum.length - 1 && cum[i] < d) i++;
   const f = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
@@ -329,7 +353,8 @@ function render(ms, pre) {
   const c = Math.max(0, Math.min(total, ms));
   const {k, frac} = at(c);
   const p = pointAt(frac);
-  $("elf").setAttribute("transform", `translate(${p.x.toFixed(1)} ${(p.y - 20).toFixed(1)})`);
+  const es = narrow ? 1.7 : 1;
+  $("elf").setAttribute("transform", `translate(${p.x.toFixed(1)} ${(p.y - 20 * es).toFixed(1)}) scale(${es})`);
   $("routeDone").setAttribute("points", trip.pts.slice(0, p.i).concat([[p.x, p.y]]).map(q => q.map(v => v.toFixed(1)).join(",")).join(" "));
   trip.stopFrac.forEach((f, i) => $("tw" + i).classList.toggle("done", !pre && f <= frac + 1e-6));
   document.querySelectorAll("#logList li").forEach(li => {
@@ -436,6 +461,11 @@ $("copyBtn").addEventListener("click", async () => {
 
 refresh();
 if (fromLink) setKid(true);
+const mapRO = new ResizeObserver(() => {
+  const w = $("map").getBoundingClientRect().width;
+  if (w && (w < 640) !== narrow) { narrow = w < 640; refresh(); }
+});
+mapRO.observe($("map"));
 setInterval(tick, 5000);
 }
 </script>
