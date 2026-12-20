@@ -183,7 +183,7 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <h2>Flight log</h2>
     <ol id="logList"></ol>
-    <p class="note">The map is a North Pole sketch, not a road map, and the activities are just for fun. Towns and miles come from the real driving route on OpenStreetMap: only the start and destination you type are sent to look it up. An anonymous counter (GoatCounter, no cookies) tallies visits.</p>
+    <p class="note" id="aboutNote">The map is a North Pole sketch, not a road map, and the activities are just for fun. Towns and miles come from the real driving route on OpenStreetMap: only the start and destination you type are sent to look it up. An anonymous counter (GoatCounter, no cookies) tallies visits.</p>
   </div>
 </section>
 
@@ -453,7 +453,7 @@ $("scrub").addEventListener("input", e => {
 });
 let kid = false;
 function setKid(v) {
-  kid = v; $("setup").classList.toggle("hide", kid);
+  kid = v; $("setup").classList.toggle("hide", kid); $("aboutNote").classList.toggle("hide", kid);
   $("viewBtn").textContent = kid ? "Parent setup" : "Kid view";
 }
 $("viewBtn").addEventListener("click", () => { setKid(!kid); if (kid) gcEvent("kid-view", "Kid view opened"); });
