@@ -54,6 +54,7 @@ h1 span{color:var(--gold)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 #linkNote,#findNote{font-size:14px;color:var(--soft)}
 .find{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.when{display:flex;gap:8px}.when input{flex:1}.when .btn{padding:0 14px}
 .find button:disabled{opacity:.6;cursor:wait}
 </style>
 <section class="setup" id="setup">
@@ -65,7 +66,10 @@ h1 span{color:var(--gold)}
       <label class="f">Starting from<input id="f" maxlength="40" autocomplete="off"></label>
       <label class="f">Going to<input id="t" maxlength="40" autocomplete="off"></label>
       <label class="f">Trip miles <small>optional</small><input id="m" type="number" min="1" max="9999" inputmode="numeric"></label>
-      <label class="f">Elf leaves<input id="d" type="datetime-local"></label>
+      <div class="f">
+        <label for="d">Elf leaves</label>
+        <div class="when"><input id="d" type="datetime-local"><button class="btn alt" id="nowBtn" type="button">Now</button></div>
+      </div>
       <label class="f">Elf arrives<input id="a" type="datetime-local"></label>
       <label class="f wide">Towns along the way <small>Filled in for you from the real driving route when you change the start or destination. You can edit them, one per line, or leave blank for magical North Pole stops.</small><textarea id="s"></textarea></label>
       <div class="wide find"><button class="btn alt" id="findBtn" type="button">Find towns on the route</button><span id="findNote" aria-live="polite"></span></div>
@@ -195,8 +199,8 @@ const fmtDay = d => d.toLocaleDateString([], {weekday:"short"}) + " " + fmt(d);
 const IDS = ["e","f","t","m","d","a","s"];
 const KEY = "elfTrackerMaker";
 function defaults() {
-  const d = new Date(); d.setHours(21, 0, 0, 0);
-  const a = new Date(d.getTime() + 9.5 * 3600000);
+  const d = new Date(); d.setSeconds(0, 0); // the elf leaves right now
+  const a = new Date(d.getTime() + 3 * 3600000); // about the drive time from Fort Mill to Coats
   return {e:"Elfie", f:"Fort Mill, SC", t:"Coats, NC", m:"165", d:local(d), a:local(a), s:"Charlotte\nAlbemarle\nTroy\nCarthage\nSanford\nLillington"};
 }
 const magicStops = ["Candy Cane Clouds","Snowflake Station","Gingerbread Junction","Reindeer Rest Stop","Peppermint Peak","Twinkle Town"];
@@ -225,11 +229,11 @@ let fromLink = false;
   } catch (e) {}
   if (!o) {
     try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
-    // a saved trip that ended hours ago moves to tonight, same times and length
+    // a saved trip that has already ended starts over now, same length
     if (o) {
       const d0 = new Date(o.d), a0 = new Date(o.a);
-      if (!isNaN(d0) && !isNaN(a0) && a0 > d0 && Date.now() - a0 > 6 * 3600000) {
-        const nd = new Date(); nd.setHours(d0.getHours(), d0.getMinutes(), 0, 0);
+      if (!isNaN(d0) && !isNaN(a0) && a0 > d0 && Date.now() > a0) {
+        const nd = new Date(); nd.setSeconds(0, 0);
         o.d = local(nd); o.a = local(new Date(nd.getTime() + (a0 - d0)));
       }
     }
@@ -504,6 +508,9 @@ async function findTowns() {
     if (run !== findRun) return;
     $("s").value = names.join("\n");
     $("m").value = Math.round(miles);
+    // arrival = leave time + real drive time, rounded up to 5 minutes
+    const dep = new Date($("d").value), secs = j.routes[0].duration;
+    if (!isNaN(dep) && secs) $("a").value = local(new Date(Math.ceil((dep.getTime() + secs * 1000) / 300000) * 300000));
     refresh();
     note(names.length ? `Found ${names.length} towns on a ${Math.round(miles)}-mile drive. Edit them if you like.` : `Route is ${Math.round(miles)} miles, but no towns turned up along it. Type some in or leave it blank.`);
   } catch (e) {
@@ -513,6 +520,13 @@ async function findTowns() {
   }
 }
 $("findBtn").addEventListener("click", findTowns);
+$("nowBtn").addEventListener("click", () => {
+  const d0 = new Date($("d").value), a0 = new Date($("a").value);
+  const len = !isNaN(d0) && !isNaN(a0) && a0 > d0 ? a0 - d0 : 3 * 3600000;
+  const nd = new Date(); nd.setSeconds(0, 0);
+  $("d").value = local(nd); $("a").value = local(new Date(nd.getTime() + len));
+  mode = "live"; refresh();
+});
 ["f", "t"].forEach(id => $(id).addEventListener("change", () => { if ($("f").value.trim() && $("t").value.trim()) findTowns(); }));
 
 // sharing: links with settings work when the page is on its own site
