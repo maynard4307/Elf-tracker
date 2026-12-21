@@ -49,7 +49,13 @@ h1 span{color:var(--gold)}
 .setup h2{font-size:clamp(28px,4vw,36px);color:var(--gold)}
 .setup p{margin:2px 0 12px;color:var(--soft)}
 .how{background:var(--deep);border:2px solid var(--line);border-radius:14px;padding:4px 14px;margin:0 0 14px}
-.how summary{cursor:pointer;font-weight:900;color:var(--gold);min-height:44px;display:flex;align-items:center}
+.how{border-color:var(--gold)!important}
+.how summary{cursor:pointer;font-weight:900;color:var(--gold);min-height:52px;display:flex;align-items:center;gap:10px;list-style:none;font-size:18px}
+.how summary::-webkit-details-marker{display:none}
+.how summary::before{content:"\25B8";font-size:22px;transition:transform .2s}
+.how[open] summary::before{transform:rotate(90deg)}
+.how .hint{margin-left:auto;font-size:13px;font-weight:700;color:var(--soft)}
+.how[open] .hint{font-size:0}.how[open] .hint::after{content:"Tap to close";font-size:13px}
 .how ol{margin:4px 0 8px;padding-left:22px;display:grid;gap:8px}
 .how b{color:var(--ink)}
 .how .tip{font-size:14px;margin:4px 0 10px}
@@ -70,8 +76,8 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <h2>Make your elf's tracker</h2>
     <p>Fill this in and the map below updates as you type. Then tap Kid view to show the kids.</p>
-    <details class="how">
-      <summary>How to use it, step by step</summary>
+    <details class="how" id="how">
+      <summary><span>How to use it, step by step</span><span class="hint">Tap to open</span></summary>
       <p class="tip">Pictures show an example trip. Red circles mark what to tap.</p>
       <ol>
         <li><b>Name your elf.</b> Type it in the Elf's name box.</li>
@@ -272,6 +278,7 @@ let fromLink = false, edited = false;
       }
     }
   }
+  if (!o) { const h = document.getElementById("how"); if (h) h.open = true; } // first visit: show the steps
   fill(Object.assign(defaults(), o || {}));
 })();
 
