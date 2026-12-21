@@ -48,6 +48,11 @@ h1 span{color:var(--gold)}
 .setup .wrap{padding-top:18px;padding-bottom:20px}
 .setup h2{font-size:clamp(28px,4vw,36px);color:var(--gold)}
 .setup p{margin:2px 0 12px;color:var(--soft)}
+.how{background:var(--deep);border:2px solid var(--line);border-radius:14px;padding:4px 14px;margin:0 0 14px}
+.how summary{cursor:pointer;font-weight:900;color:var(--gold);min-height:44px;display:flex;align-items:center}
+.how ol{margin:4px 0 8px;padding-left:22px;display:grid;gap:8px}
+.how b{color:var(--ink)}
+.how .tip{font-size:14px;margin:4px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .f{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
 .f small{font-weight:400;color:var(--soft)}
@@ -64,6 +69,20 @@ h1 span{color:var(--gold)}
   <div class="wrap">
     <h2>Make your elf's tracker</h2>
     <p>Fill this in and the map below updates as you type. Then tap Kid view to show the kids.</p>
+    <details class="how">
+      <summary>How to use it, step by step</summary>
+      <ol>
+        <li><b>Name your elf.</b> Type it in the Elf's name box.</li>
+        <li><b>Enter where you're starting and where you're going.</b> Use a city and state, like "Dunn, NC", then tap somewhere else on the page. The real towns along the way and the miles fill in by themselves in a few seconds.</li>
+        <li><b>Check the times.</b> The elf leaves now and lands about when you'd arrive by car. Tap <b>Now</b> to restart the trip from this minute, or pick your own times, like an overnight flight from 9 PM to 6:30 AM.</li>
+        <li><b>Look over the towns.</b> Change, add or remove any you like, one per line. Clear the box for made-up North Pole stops instead.</li>
+        <li><b>Tap Kid view.</b> This hides the setup and shows the kids the live map, where the elf is now, miles to go, its Christmas magic and the flight log.</li>
+        <li><b>Want to see the whole trip?</b> Tap <b>Watch the whole trip</b> for a 45-second replay, or drag the slider to peek ahead. Tap <b>Back to live</b> to return.</li>
+        <li><b>Share it.</b> Tap <b>Share with family</b> and pick Messenger, Messages or another app. They tap the link and see the same tracker, live, in kid view.</li>
+        <li><b>Come back anytime.</b> Your tracker is saved on this phone. Tap <b>Parent setup</b> at the top to change it.</li>
+      </ol>
+      <p class="tip">Tip: use cities, not your home address, since shared links show the towns and times. If towns don't fill in, add the state or type them yourself.</p>
+    </details>
     <form class="grid" id="form">
       <label class="f">Elf's name<input id="e" maxlength="24" autocomplete="off"></label>
       <label class="f">Starting from<input id="f" maxlength="40" autocomplete="off"></label>
