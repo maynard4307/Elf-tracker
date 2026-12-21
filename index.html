@@ -49,13 +49,21 @@ h1 span{color:var(--gold)}
 .setup h2{font-size:clamp(28px,4vw,36px);color:var(--gold)}
 .setup p{margin:2px 0 12px;color:var(--soft)}
 .how{background:var(--deep);border:2px solid var(--line);border-radius:14px;padding:4px 14px;margin:0 0 14px}
-.how{border-color:var(--gold)!important}
-.how summary{cursor:pointer;font-weight:900;color:var(--gold);min-height:52px;display:flex;align-items:center;gap:10px;list-style:none;font-size:18px}
+.how{border:0!important;padding:0!important;background:none!important}
+.how summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;background:var(--gold);color:#2a1a00;border-radius:16px;padding:12px 16px;min-height:60px;box-shadow:0 4px 0 #c99a2e}
 .how summary::-webkit-details-marker{display:none}
-.how summary::before{content:"\25B8";font-size:22px;transition:transform .2s}
-.how[open] summary::before{transform:rotate(90deg)}
-.how .hint{margin-left:auto;font-size:13px;font-weight:700;color:var(--soft)}
-.how[open] .hint{font-size:0}.how[open] .hint::after{content:"Tap to close";font-size:13px}
+.how summary::after{content:"\25BC";margin-left:auto;font-size:14px;transition:transform .2s}
+.how[open] summary::after{transform:rotate(180deg)}
+.how summary:active{transform:translateY(2px);box-shadow:0 2px 0 #c99a2e}
+.how .q{flex:none;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-weight:900;font-size:20px;display:grid;place-items:center}
+.how .t{display:flex;flex-direction:column;line-height:1.2}
+.how .t b{font-size:18px;font-weight:900;color:#2a1a00}
+.how .t small{font-size:14px;font-weight:700;opacity:.8}
+.how[open] .t small{font-size:0}.how[open] .t small::after{content:"Tap here to close";font-size:14px}
+.how[open]>*:not(summary){margin-left:4px}
+.how>ol,.how>.tip{background:var(--deep);}
+.how[open]{background:var(--deep)!important;border-radius:16px;padding:0 0 4px!important;border:2px solid var(--line)!important}
+.how[open]>ol{padding:6px 14px 0 36px}.how[open]>.tip{padding:0 14px}
 .how ol{margin:4px 0 8px;padding-left:22px;display:grid;gap:8px}
 .how b{color:var(--ink)}
 .how .tip{font-size:14px;margin:4px 0 10px}
@@ -77,7 +85,7 @@ h1 span{color:var(--gold)}
     <h2>Make your elf's tracker</h2>
     <p>Fill this in and the map below updates as you type. Then tap Kid view to show the kids.</p>
     <details class="how" id="how">
-      <summary><span>How to use it, step by step</span><span class="hint">Tap to open</span></summary>
+      <summary><span class="q">?</span><span class="t"><b>New here? See how it works</b><small>Quick steps with pictures</small></span></summary>
       <p class="tip">Pictures show an example trip. Red circles mark what to tap.</p>
       <ol>
         <li><b>Name your elf.</b> Type it in the Elf's name box.</li>
