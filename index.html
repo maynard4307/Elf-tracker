@@ -24,6 +24,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <body>
 
 <style>
+.tabs{background:#050d22;border-bottom:1px solid #2c4a80}
+.tabs .wrap{display:flex;gap:6px;padding-top:8px}
+.tabs a{flex:1;max-width:260px;text-align:center;padding:10px 12px;min-height:44px;border-radius:14px 14px 0 0;font-weight:900;text-decoration:none;color:#b9c6e4;background:#132850}
+.tabs a[aria-current]{background:#ffd36b;color:#2a1a00}
+</style>
+<nav class="tabs" aria-label="Trackers"><div class="wrap"><a href="./" aria-current="page">Elf's trip</a><a href="santa.html">Santa pickup</a></div></nav>
+
+<style>
 header{background:var(--deep);padding:18px 0 10px}
 header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
 .hbtns{display:flex;flex-wrap:wrap;gap:10px}
