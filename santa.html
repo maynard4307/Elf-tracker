@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa's elf pickup tracker</title>
+<meta name="claude:search" content="A Christmas Eve tracker that shows Santa's sleigh picking up a family's Elf on the Shelf and flying it home to the North Pole. A night map follows the sleigh from the family's town north through the Northern Lights, with miles to the North Pole, landing time, reindeer energy and a flight log. Parents set the elf's name, town and times, then share a kid view link.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1a36;--deep:#071229;--ink:#f4f7ff;--soft:#b9c6e4;--red:#e8333c;--gold:#ffd36b;--card:#132850;--line:#2c4a80;--aur:#5ef2b0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Mountains of Christmas",cursive;line-height:1.05;margin:0}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--gold);color:#2a1a00;font-weight:900;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--deep);padding:18px 0 10px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+h1{font-size:clamp(32px,6vw,50px)}
+h1 span{color:var(--gold)}
+.sub{color:var(--soft);margin:2px 0 0}
+.hbtns{display:flex;flex-wrap:wrap;gap:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--gold);color:#2a1a00;font-weight:900;padding:12px 18px;border-radius:22px;max-width:calc(100% - 32px);z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Santa's picking up <span id="hName">Elfie</span>!</h1>
+      <p class="sub" id="hSub">Your house → the North Pole</p>
+    </div>
+    <div class="hbtns"><button class="btn" id="shareBtn" type="button">Share with family</button><button class="btn alt" id="viewBtn" type="button">Kid view</button></div>
+  </div>
+</header>
+<div id="toast" class="hide" role="status"></div>
+
+<style>
+.setup{background:var(--card);border-bottom:4px solid var(--red)}
+.setup .wrap{padding-top:18px;padding-bottom:20px}
+.setup h2{font-size:clamp(28px,4vw,36px);color:var(--gold)}
+.setup p{margin:2px 0 12px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.f{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.f small{font-weight:400;color:var(--soft)}
+.f input{background:var(--deep);border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+.when{display:flex;gap:8px}.when input{flex:1}.when .btn{padding:0 14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+#note{font-size:14px;color:var(--soft)}
+.back{color:var(--gold);font-weight:700}
+</style>
+<section class="setup" id="setup">
+  <div class="wrap">
+    <h2>Set up Santa's pickup</h2>
+    <p>Tonight Santa swoops by, picks up your elf and flies it home to the North Pole. Fill this in, then tap Kid view.</p>
+    <form class="grid" id="form">
+      <label class="f">Elf's name<input id="e" maxlength="24" autocomplete="off"></label>
+      <label class="f">Your town <small>city and state, like "Dunn, NC"</small><input id="h" maxlength="40" autocomplete="off"></label>
+      <label class="f">Miles to the North Pole <small>figured out from your town</small><input id="m" type="number" min="1" max="9999" inputmode="numeric"></label>
+      <div class="f">
+        <label for="p">Santa picks up the elf</label>
+        <div class="when"><input id="p" type="datetime-local"><button class="btn alt" id="nowBtn" type="button">Now</button></div>
+      </div>
+      <label class="f">Elf gets home to the North Pole<input id="a" type="datetime-local"></label>
+    </form>
+    <div class="row">
+      <button class="btn" id="copyBtn" type="button">Copy tracker link</button>
+      <span id="note" aria-live="polite"></span>
+    </div>
+    <p style="margin-top:14px"><a class="back" href="./">← Back to the elf travel tracker</a></p>
+  </div>
+</section>
+
+<style>
+.mapband{background:linear-gradient(#050d22,#0b1a36);padding:6px 0 0}
+.map{width:100%;height:auto;display:block}
+.wp text{font:700 var(--fs,15px) Nunito,sans-serif;fill:#dfe7fb;paint-order:stroke;stroke:#071229;stroke-width:4px}
+.wp circle{fill:#071229;stroke:#dfe7fb;stroke-width:2.5}
+.wp.done circle{fill:var(--gold);stroke:var(--gold)}
+@keyframes bob{50%{transform:translateY(-5px)}}
+#bob{animation:bob 1.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+.star{animation:tw 3s ease-in-out infinite}
+@keyframes aur{50%{opacity:.25;transform:translateX(20px)}}
+.aur{animation:aur 7s ease-in-out infinite}
+</style>
+<section class="mapband">
+  <div class="wrap">
+    <svg class="map" id="map" viewBox="0 0 1000 440" role="img" aria-label="Map of Santa's sleigh flying the elf home to the North Pole">
+      <defs>
+        <linearGradient id="ag" x1="0" x2="1"><stop offset="0" stop-color="#5ef2b0" stop-opacity="0"/><stop offset=".5" stop-color="#5ef2b0" stop-opacity=".55"/><stop offset="1" stop-color="#7a6cff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <g id="sky"></g>
+      <path class="aur" d="M420 40 C520 90 640 10 760 60 S920 30 1000 70 L1000 110 C900 80 800 120 700 95 S520 130 420 90 Z" fill="url(#ag)"/>
+      <path class="aur" style="animation-delay:-3s" d="M480 95 C580 130 700 70 820 115 S960 90 1000 120 L1000 150 C920 130 820 160 720 140 S560 160 480 125 Z" fill="url(#ag)" opacity=".7"/>
+      <g id="scene">
+      <!-- snowy earth curve -->
+      <path d="M0 380 Q500 300 1000 250 L1000 440 L0 440 Z" fill="#14305e"/>
+      <path d="M0 405 Q500 335 1000 290 L1000 440 L0 440 Z" fill="#e9f0ff" opacity=".9"/>
+      <!-- house -->
+      <g transform="translate(70 352)">
+        <rect x="-26" y="-22" width="52" height="34" fill="#6b3b2a"/>
+        <path d="M-34 -20 L0 -48 L34 -20 Z" fill="#e9f0ff"/>
+        <rect x="-7" y="-4" width="14" height="16" fill="#2a1a10"/>
+        <rect x="-21" y="-14" width="10" height="9" fill="#ffd36b"/><rect x="11" y="-14" width="10" height="9" fill="#ffd36b"/>
+        <rect x="14" y="-46" width="8" height="16" fill="#8a4a35"/>
+      </g>
+      <!-- north pole + workshop -->
+      <g transform="translate(925 245)">
+        <rect x="-60" y="-26" width="58" height="30" fill="#c0392b"/>
+        <path d="M-66 -24 L-31 -50 L4 -24 Z" fill="#e9f0ff"/>
+        <rect x="-38" y="-14" width="12" height="18" fill="#2a1a10"/>
+        <rect x="-54" y="-18" width="9" height="8" fill="#ffd36b"/><rect x="-17" y="-18" width="9" height="8" fill="#ffd36b"/>
+        <rect x="16" y="-96" width="8" height="100" fill="#fff"/>
+        <path d="M16 -90 L24 -84 M16 -76 L24 -70 M16 -62 L24 -56 M16 -48 L24 -42 M16 -34 L24 -28 M16 -20 L24 -14" stroke="#e8333c" stroke-width="5"/>
+        <circle cx="20" cy="-100" r="8" fill="#ffd36b"/>
+      </g>
+      <!-- elf waiting on the roof before pickup -->
+      <g id="elfWait" transform="translate(70 300)">
+        <circle cx="0" cy="0" r="6" fill="#f7c8a2"/>
+        <path d="M-7 -3 L1 -18 L7 -3 Z" fill="#2f9e5b"/><circle cx="1" cy="-19" r="2.8" fill="#fff"/>
+        <path d="M-6 6 L0 10 L6 6 L5 16 L-5 16 Z" fill="#2f9e5b"/>
+      </g>
+          </g>
+      <polyline id="routeAll" fill="none" stroke="#3b5a92" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"/>
+      <polyline id="routeDone" fill="none" stroke="#ffd36b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <g id="wps"></g>
+      <g id="sleigh">
+        <g id="bob">
+          <circle r="34" cx="-20" fill="#ffd36b" opacity=".14"/>
+          <!-- reindeer -->
+          <g transform="translate(34 -4)">
+            <ellipse cx="0" cy="0" rx="13" ry="7" fill="#8b5a3c"/>
+            <circle cx="14" cy="-7" r="5.5" fill="#8b5a3c"/>
+            <circle cx="19" cy="-7" r="2.6" fill="#ff2b2b"/>
+            <path d="M12 -12 l-3 -8 m3 8 l4 -8 m-7 2 l-4 -3 m11 1 l4 -3" stroke="#d9b38c" stroke-width="2" stroke-linecap="round"/>
+            <path d="M-8 6 l-3 7 M8 6 l3 7" stroke="#8b5a3c" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <path d="M18 2 L-6 4" stroke="#ffd36b" stroke-width="1.5"/>
+          <!-- sleigh -->
+          <path d="M-52 2 Q-54 -18 -40 -18 L-14 -18 Q-6 -18 -6 -8 L-6 2 Q-6 10 -16 10 L-48 10 Q-56 10 -52 2 Z" fill="#e8333c"/>
+          <path d="M-56 16 L-4 16 Q4 16 4 8" stroke="#ffd36b" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M-46 10 L-46 16 M-16 10 L-16 16" stroke="#ffd36b" stroke-width="2.5"/>
+          <!-- santa -->
+          <circle cx="-38" cy="-26" r="8" fill="#f7c8a2"/>
+          <path d="M-46 -22 Q-38 -10 -30 -22 Q-34 -18 -38 -18 Q-42 -18 -46 -22 Z" fill="#fff"/>
+          <path d="M-47 -28 L-38 -44 L-29 -28 Z" fill="#e8333c"/><circle cx="-38" cy="-45" r="3.5" fill="#fff"/>
+          <rect x="-47" y="-30" width="18" height="4" rx="2" fill="#fff"/>
+          <!-- elf -->
+          <g id="elfRide">
+            <circle cx="-17" cy="-24" r="6" fill="#f7c8a2"/>
+            <path d="M-24 -27 L-16 -42 L-10 -27 Z" fill="#2f9e5b"/><circle cx="-16" cy="-43" r="2.8" fill="#fff"/>
+            <path d="M-11 -24 l7 -7" stroke="#f7c8a2" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+        </g>
+      </g>
+</svg>
+  </div>
+</section>
+
+<style>
+.status{background:var(--red);color:#fff}
+.status .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:18px;padding-top:18px;padding-bottom:18px;align-items:center}
+.now small{display:block;font-weight:700;opacity:.85}
+.now h2{font-size:clamp(30px,5vw,46px)}
+.now p{margin:4px 0 0;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:rgba(0,0,0,.18);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:clamp(22px,3.4vw,30px);font-weight:900;line-height:1.1}
+.stat span{font-size:13px;opacity:.9}
+.bar{height:8px;background:rgba(255,255,255,.25);border-radius:9px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);width:0}
+@media(max-width:760px){.status .wrap{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="status" aria-live="polite">
+  <div class="wrap">
+    <div class="now">
+      <small id="mode">Live tracking</small>
+      <h2 id="where">Getting ready…</h2>
+      <p id="doing"></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sA">0</b><span>miles flown</span></div>
+      <div class="stat"><b id="sB">0</b><span>miles to the North Pole</span></div>
+      <div class="stat"><b id="sEta">–</b><span id="sEtaL">home at</span></div>
+      <div class="stat"><b id="sMagic">100%</b><span>reindeer energy</span><div class="bar"><i id="magicBar"></i></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.ctrl{padding:18px 0}
+.ctrl .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.scrub{flex:1 1 260px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--soft)}
+.scrub input{width:100%;accent-color:var(--gold);min-height:32px}
+</style>
+<section class="ctrl">
+  <div class="wrap">
+    <button class="btn" id="playBtn" type="button">▶ Watch the whole trip</button>
+    <button class="btn alt" id="liveBtn" type="button">Back to live</button>
+    <label class="scrub">Trip time: <span id="scrubLbl"></span>
+      <input type="range" id="scrub" min="0" max="1000" step="1" value="0">
+    </label>
+  </div>
+</section>
+
+<style>
+.log{background:var(--deep);padding:24px 0 36px}
+.log h2{font-size:clamp(30px,4.5vw,40px);color:var(--gold);margin-bottom:10px}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{display:grid;grid-template-columns:7em minmax(0,1fr);gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;opacity:.38}
+.log li.on{opacity:1}
+.log li.cur{outline:2px solid var(--gold)}
+.log time{font-weight:900;color:var(--gold)}
+.log strong{display:block}
+</style>
+<section class="log">
+  <div class="wrap">
+    <h2>Sleigh log</h2>
+    <ol id="logList"></ol>
+  </div>
+</section>
+
+<script>
+window.goatcounter = {path: function () { return location.pathname; }};
+function gcEvent(name, title) {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: name, title: title, event: true}); } catch (e) {}
+}
+</script>
+<script data-goatcounter="https://elftracker4307.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2, "0");
+const local = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmt = d => d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+const fmtDay = d => d.toLocaleDateString([], {weekday:"short"}) + " " + fmt(d);
+const IDS = ["e","h","m","p","a"];
+const KEY = "santaTracker";
+const APPROACH = 20 * 60000; // Santa's sleigh is seen on the way for 20 minutes before pickup
+
+// the flight north, the same for everyone
+const stops = [
+  ["Up over the clouds", "{e} rose above the clouds in Santa's sleigh, waving goodbye to your house!"],
+  ["Big city lights", "{e} is telling Santa which kids were extra kind this year."],
+  ["Snowy Canada", "Quick carrot snack for the reindeer in the snow."],
+  ["Frozen Hudson Bay", "Rudolph's nose is lighting the way over the ice."],
+  ["Northern Lights", "Flying right through the green and purple Northern Lights!"],
+  ["Polar bear country", "Polar bears waved hello from the ice below."]
+];
+
+function defaults() {
+  let e = "Elfie", h = "";
+  try { const o = JSON.parse(localStorage.getItem("elfTrackerMaker") || "null"); if (o) { e = o.e || e; h = o.t || ""; } } catch (x) {}
+  const p = new Date(); p.setHours(23, 30, 0, 0);
+  if (Date.now() > p.getTime() + 6 * 3600000) p.setTime(Date.now() + 15 * 60000);
+  const a = new Date(p.getTime() + 7 * 3600000);
+  return {e, h, m: "", p: local(p), a: local(a)};
+}
+
+let cfg = {}, fromLink = false, edited = false;
+function readForm() { IDS.forEach(k => cfg[k] = $(k).value); }
+function fill(o) { IDS.forEach(k => $(k).value = o[k] ?? ""); readForm(); }
+(function load() {
+  let o = null;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get("p") && q.get("a")) { o = {}; IDS.forEach(k => o[k] = q.get(k) || ""); fromLink = true; }
+  } catch (e) {}
+  if (!o) { try { o = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} }
+  fill(Object.assign(defaults(), o || {}));
+})();
+
+let trip, narrow = $("map").getBoundingClientRect().width < 640;
+function build() {
+  const e = cfg.e.trim() || "Your elf", home = cfg.h.trim() || "Your house";
+  let p = new Date(cfg.p), a = new Date(cfg.a);
+  if (isNaN(p)) p = new Date();
+  if (isNaN(a) || a <= p) a = new Date(p.getTime() + 7 * 3600000);
+  const miles = Math.max(0, parseFloat(cfg.m) || 0) || 3800;
+  const names = [home, ...stops.map(s => s[0]), "North Pole"], n = names.length;
+  // waypoints rise from the house to the pole along a gentle arc
+  const H = narrow ? 720 : 440, off = H - 440;
+  const P0 = [70, 300 + off], P2 = [945, 150 + off], C = narrow ? [330, 20] : [430, 40];
+  const bez = t => [0, 1].map(j => (1 - t) ** 2 * P0[j] + 2 * (1 - t) * t * C[j] + t * t * P2[j]);
+  const pts = [], cum = [0];
+  for (let i = 0; i <= 240; i++) { pts.push(bez(i / 240)); if (i) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+  const L = cum[240];
+  // position by distance along the arc, so stops are evenly spaced and the sleigh moves steadily
+  const at = f => {
+    const d = Math.max(0, Math.min(1, f)) * L;
+    let i = 1; while (i < 240 && cum[i] < d) i++;
+    const g = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * g, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * g];
+  };
+  const wp = names.map((_, i) => at(i / (n - 1)));
+  const total = a - p, pause = total * .2 / (n - 2), fly = total * .8 / (n - 1);
+  const keys = [[0, 0, `Santa picked up ${e}!`, `${e} hopped into Santa's sleigh at ${home}. Off to the North Pole!`, 0]];
+  let t = 0;
+  for (let i = 1; i < n; i++) {
+    t += fly;
+    if (i === n - 1) keys.push([total, 1, `${e} is home at the North Pole!`, `${e} is giving Santa a full report on your family. See you next Christmas!`, i]);
+    else {
+      keys.push([t, i / (n - 1), stops[i - 1][0], stops[i - 1][1].replace("{e}", e), i]);
+      t += pause;
+      keys.push([t, i / (n - 1), stops[i - 1][0], stops[i - 1][1].replace("{e}", e), i, 1]);
+    }
+  }
+  trip = {e, home, p, a, total, miles, names, n, pts, cum, L, wp, keys, at, H, off};
+}
+
+function drawStatic() {
+  const {pts, wp, names, keys, p, e, home} = trip;
+  $("map").style.setProperty("--fs", narrow ? "30px" : "15px");
+  $("map").setAttribute("viewBox", `0 0 1000 ${trip.H}`);
+  $("scene").setAttribute("transform", `translate(0 ${trip.off})`);
+  $("routeAll").setAttribute("points", pts.map(q => q.map(v => v.toFixed(1)).join(",")).join(" "));
+  $("wps").innerHTML = wp.map((q, i) => {
+    if (i === 0 || i === wp.length - 1) return "";
+    const max = 22, nm = names[i].length > max ? names[i].slice(0, max - 1) + "…" : names[i];
+    const up = i % 2 ? -1 : 1;
+    // on phones labels sit beside the dot (left half: to the right, right half: to the left) so they don't collide
+    // alternate labels above and below the line; the steep first stops sit to the right of their dot
+    const steep = i <= 2;
+    const tx = steep ? q[0] + (narrow ? 22 : 14) : q[0];
+    const ty = steep ? q[1] + (narrow ? 10 : 5) : q[1] + (up < 0 ? (narrow ? -24 : -14) : (narrow ? 44 : 26));
+    const anchor = steep ? "start" : "middle";
+    return `<g class="wp" id="wp${i}"><circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${narrow ? 10 : 6}"/><text text-anchor="${anchor}" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(nm)}</text></g>`;
+  }).join("");
+  const multi = trip.a.toDateString() !== p.toDateString();
+  $("logList").innerHTML = keys.filter(k => !k[5]).map(k =>
+    `<li data-t="${k[0]}"><time>${esc((multi ? fmtDay : fmt)(new Date(p.getTime() + k[0])))}</time><div><strong>${esc(k[2])}</strong>${esc(k[3])}</div></li>`
+  ).join("");
+  $("hName").textContent = e;
+  $("hSub").textContent = `${home} → the North Pole`;
+  document.title = `Santa's picking up ${e}!`;
+}
+
+function progress(ms) {
+  const {keys} = trip;
+  let k = 0;
+  for (let i = 0; i < keys.length; i++) if (keys[i][0] <= ms) k = i;
+  let f = keys[k][1];
+  if (k < keys.length - 1) { const A = keys[k], B = keys[k + 1]; f = A[1] + (B[1] - A[1]) * ((ms - A[0]) / (B[0] - A[0] || 1)); }
+  return {k, f};
+}
+function energy(ms) {
+  const f = ms / trip.total, mid = .55;
+  return Math.round(f < mid ? 100 - f / mid * 60 : 40 + (f - mid) / (1 - mid) * 55); // carrots in Canada perk them up
+}
+
+function render(ms) {
+  const {total, p, keys, miles, e, home} = trip;
+  const sl = $("sleigh"), s = narrow ? 1.5 : 1;
+  let x, y, f = 0, k = 0;
+  if (ms < 0) {
+    // before pickup: Santa is out delivering presents, then swoops toward the house
+    const g = Math.max(0, 1 + ms / APPROACH);
+    x = -80 + (70 - 20 + 80) * g; y = 60 + (290 + trip.off - 60) * g;
+    sl.style.opacity = ms < -APPROACH ? 0 : 1;
+  } else {
+    const c = Math.min(total, ms);
+    ({k, f} = progress(c));
+    [x, y] = trip.at(f);
+    sl.style.opacity = 1;
+  }
+  sl.setAttribute("transform", `translate(${(x + 20 * s).toFixed(1)} ${(y - 12 * s).toFixed(1)}) scale(${s})`);
+  $("elfRide").style.display = ms >= 0 ? "" : "none";
+  $("elfWait").style.display = ms >= 0 ? "none" : "";
+  const done = [];
+  for (let i = 0; i <= 240; i++) { if (trip.cum[i] / trip.L <= f) done.push(trip.pts[i]); }
+  if (ms >= 0) done.push(trip.at(f));
+  $("routeDone").setAttribute("points", done.map(q => q.map(v => v.toFixed(1)).join(",")).join(" "));
+  for (let i = 1; i < trip.n - 1; i++) { const el = $("wp" + i); if (el) el.classList.toggle("done", ms >= 0 && i / (trip.n - 1) <= f + 1e-6); }
+  const c = Math.max(0, Math.min(total, ms));
+  document.querySelectorAll("#logList li").forEach(li => li.classList.toggle("on", ms >= 0 && +li.dataset.t <= c));
+  document.querySelectorAll("#logList li.cur").forEach(li => li.classList.remove("cur"));
+  const on = [...document.querySelectorAll("#logList li.on")]; if (on.length) on[on.length - 1].classList.add("cur");
+
+  if (ms < -APPROACH) {
+    const left = -ms, hh = Math.floor(left / 3600000), mm = Math.floor(left / 60000) % 60;
+    $("where").textContent = `${e} is waiting for Santa`;
+    $("doing").textContent = `Santa is busy delivering presents. He'll swoop by ${home} for ${e} in ${hh ? hh + " hr " : ""}${mm} min, at ${fmt(p)}.`;
+  } else if (ms < 0) {
+    $("where").textContent = "Santa's sleigh is on the way!";
+    $("doing").textContent = `Look up! Santa is heading to ${home} to pick up ${e}. Make sure everyone is asleep!`;
+  } else {
+    $("where").textContent = keys[k][2];
+    $("doing").textContent = keys[k][3];
+  }
+  $("sA").textContent = Math.round(miles * f).toLocaleString();
+  $("sB").textContent = Math.round(miles * (1 - f)).toLocaleString();
+  const en = ms < 0 ? 100 : energy(c);
+  $("sMagic").textContent = en + "%"; $("magicBar").style.width = en + "%";
+  if (ms >= total) { $("sEta").textContent = "Home!"; $("sEtaL").textContent = "at the North Pole"; }
+  else { $("sEta").textContent = fmt(trip.a); $("sEtaL").textContent = "home at"; }
+  $("scrub").value = Math.round(c / total * 1000);
+  $("scrubLbl").textContent = fmt(new Date(p.getTime() + c));
+}
+
+let mode = "live", raf = 0;
+function tick() {
+  if (mode !== "live") return;
+  const ms = Date.now() - trip.p;
+  $("mode").textContent = ms < 0 ? "Countdown" : ms > trip.total ? "Trip complete" : "Live tracking";
+  render(ms);
+}
+function refresh() {
+  readForm(); build(); drawStatic();
+  if (!fromLink || edited) { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+  if (mode === "live") tick(); else render(+$("scrub").value / 1000 * trip.total);
+}
+
+let sky = "";
+for (let i = 0; i < 60; i++) sky += `<circle class="star" cx="${(i * 97) % 1000}" cy="${(i * 53) % 230 + 6}" r="${1 + (i % 3) * .5}" fill="#fff" style="animation-delay:${(i % 7) * .4}s"/>`;
+$("sky").innerHTML = sky;
+
+// miles to the North Pole from the town's latitude (OpenStreetMap lookup)
+async function lookupMiles() {
+  const q = $("h").value.trim();
+  if (!q) return;
+  $("note").textContent = "Measuring the trip to the North Pole…";
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if (!j.length) throw new Error();
+    const mi = Math.round((90 - +j[0].lat) * 69.05);
+    $("m").value = mi; edited = true; refresh();
+    $("note").textContent = `${q.split(",")[0]} is about ${mi.toLocaleString()} miles from the North Pole.`;
+  } catch (e) { $("note").textContent = "Couldn't measure it right now. Type the miles yourself, or leave it blank."; }
+}
+
+$("form").addEventListener("input", () => { edited = true; refresh(); });
+$("form").addEventListener("submit", e => e.preventDefault());
+$("h").addEventListener("change", lookupMiles);
+$("nowBtn").addEventListener("click", () => {
+  const p0 = new Date($("p").value), a0 = new Date($("a").value);
+  const len = !isNaN(p0) && !isNaN(a0) && a0 > p0 ? a0 - p0 : 7 * 3600000;
+  const nd = new Date(); nd.setSeconds(0, 0);
+  $("p").value = local(nd); $("a").value = local(new Date(nd.getTime() + len));
+  edited = true; mode = "live"; refresh();
+});
+$("playBtn").addEventListener("click", () => {
+  mode = "play"; $("mode").textContent = "Replay"; cancelAnimationFrame(raf);
+  const t0 = performance.now(), start = -APPROACH * .6, span = trip.total - start;
+  const step = now => {
+    const g = Math.min(1, (now - t0) / 45000);
+    render(start + g * span);
+    if (g < 1 && mode === "play") raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+});
+$("liveBtn").addEventListener("click", () => { mode = "live"; cancelAnimationFrame(raf); tick(); });
+$("scrub").addEventListener("input", ev => {
+  mode = "scrub"; cancelAnimationFrame(raf); $("mode").textContent = "Peeking at the trip";
+  render(+ev.target.value / 1000 * trip.total);
+});
+let kid = false;
+function setKid(v) { kid = v; $("setup").classList.toggle("hide", kid); $("viewBtn").textContent = kid ? "Parent setup" : "Kid view"; }
+$("viewBtn").addEventListener("click", () => { setKid(!kid); if (kid) gcEvent("santa-kid-view", "Santa tracker kid view opened"); });
+
+let framed = false;
+try { framed = window.top !== window; } catch (e) { framed = true; }
+function link() { const q = new URLSearchParams(); IDS.forEach(k => cfg[k] && q.set(k, cfg[k])); return location.origin + location.pathname + "?" + q.toString(); }
+let toastT = 0;
+function toast(t) { $("toast").textContent = t; $("toast").classList.remove("hide"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.add("hide"), 4000); }
+async function share() {
+  const url = link();
+  gcEvent("santa-link-shared", "Santa tracker link shared or copied");
+  if (navigator.share) {
+    try { await navigator.share({title: `Santa's picking up ${trip.e}!`, text: `Watch Santa fly ${trip.e} home to the North Pole!`, url}); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast("Link copied! Paste it in a text or Messenger."); }
+  catch (e) { $("note").textContent = url; toast("Couldn't copy. The link is shown in the setup."); }
+}
+$("copyBtn").addEventListener("click", share);
+$("shareBtn").addEventListener("click", share);
+if (framed) $("shareBtn").classList.add("hide");
+
+refresh();
+if (fromLink) { setKid(true); setTimeout(() => gcEvent("santa-shared-visit", "Opened a shared Santa tracker link"), 1500); }
+else if ($("h").value.trim() && !$("m").value) lookupMiles();
+const mapRO = new ResizeObserver(() => { const w = $("map").getBoundingClientRect().width; if (w && (w < 640) !== narrow) { narrow = w < 640; refresh(); } });
+mapRO.observe($("map"));
+setInterval(tick, 5000);
+}
+</script>
+</body>
+</html>
