@@ -263,7 +263,7 @@ function defaults() {
   let e = "Elfie", h = "";
   try { const o = JSON.parse(localStorage.getItem("elfTrackerMaker") || "null"); if (o) { e = o.e || e; h = o.t || ""; } } catch (x) {}
   const p = new Date(); p.setHours(23, 30, 0, 0);
-  if (Date.now() > p.getTime() + 6 * 3600000) p.setTime(Date.now() + 15 * 60000);
+  if (Date.now() < p.getTime() - 18 * 3600000) p.setDate(p.getDate() - 1); // after midnight: last night's pickup
   const a = new Date(p.getTime() + 7 * 3600000);
   return {e, h, m: "", p: local(p), a: local(a)};
 }
